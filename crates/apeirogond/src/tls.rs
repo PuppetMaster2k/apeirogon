@@ -67,7 +67,7 @@ impl PinVerifier {
     pub(crate) fn new(pins: TrustedPins) -> Self {
         Self {
             trust: Trust::Pinned(pins),
-            algorithms: ring::default_provider().signature_verification_algorithms,
+            algorithms: provider().signature_verification_algorithms,
         }
     }
 
@@ -184,6 +184,10 @@ impl ClientCertVerifier for PinVerifier {
     }
 }
 
+#[allow(
+    deprecated,
+    reason = "keep ring to avoid the aws-lc-sys C build; post-quantum key exchange is not offered"
+)]
 fn provider() -> Arc<CryptoProvider> {
     Arc::new(ring::default_provider())
 }
@@ -215,7 +219,7 @@ pub(crate) fn server_config(
         identity,
         Arc::new(PinVerifier {
             trust: Trust::Listener(pins),
-            algorithms: ring::default_provider().signature_verification_algorithms,
+            algorithms: provider().signature_verification_algorithms,
         }),
         &[ALPN_LINK, ALPN_PAIR],
     )
@@ -268,7 +272,7 @@ fn build_client_config(
 fn pairing_verifier() -> Arc<PinVerifier> {
     Arc::new(PinVerifier {
         trust: Trust::AnyKey,
-        algorithms: ring::default_provider().signature_verification_algorithms,
+        algorithms: provider().signature_verification_algorithms,
     })
 }
 
