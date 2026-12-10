@@ -14,8 +14,8 @@ rust-version = "1.85"
 tiny-skia = { version = "=0.12.0", default-features = false, features = ["std", "simd"] }
 rust-i18n = "=4.2.4"
 sys-locale = "=0.3.2"
-ureq = { version = "=3.5.2", default-features = false, features = ["rustls"] }
-netdev = { version = "=0.48.0", default-features = false }
+ureq = { version = "=3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+netdev = { version = "=0.48.1", default-features = false }
 egui-phosphor = { version = "=0.14.0", default-features = false, features = ["regular"] }
 eframe = { version = "=0.37.0", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"] }
 tray-icon = { version = "=0.27.0", default-features = false }

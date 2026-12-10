@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use eframe::egui;
@@ -32,6 +33,11 @@ pub(super) struct Release {
 pub(super) fn check() -> Result<Option<Release>, String> {
     let fetch = || {
         let agent: ureq::Agent = ureq::Agent::config_builder()
+            .tls_config(
+                ureq::tls::TlsConfig::builder()
+                    .unversioned_rustls_crypto_provider(provider())
+                    .build(),
+            )
             .timeout_global(Some(REQUEST_TIMEOUT))
             .https_only(true)
             .max_redirects(0)
@@ -51,6 +57,14 @@ pub(super) fn check() -> Result<Option<Release>, String> {
         Ok::<_, Box<dyn std::error::Error>>((latest > current).then_some(release))
     };
     fetch().map_err(|_| t!("Update check failed; try later.").into())
+}
+
+#[allow(
+    deprecated,
+    reason = "keep ring to avoid the aws-lc-sys C build; post-quantum key exchange is not offered"
+)]
+fn provider() -> Arc<rustls::crypto::CryptoProvider> {
+    Arc::new(rustls::crypto::ring::default_provider())
 }
 
 fn version(value: &str) -> Option<(u64, u64, u64)> {
