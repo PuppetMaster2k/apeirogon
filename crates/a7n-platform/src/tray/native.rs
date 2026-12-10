@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use std::sync::Arc;
+
 use tray_icon::menu::{Menu, MenuEvent, MenuItem};
 use tray_icon::{TrayIcon, TrayIconBuilder};
 
@@ -57,12 +59,12 @@ impl Tray {
         let icon = builder.build()?;
         // The default event channel is bypassed when a handler is installed.
         let (sender, receiver) = std::sync::mpsc::channel();
-        MenuEvent::set_event_handler(Some(move |event| {
+        MenuEvent::set_event_handler(Some(Arc::new(move |event| {
             let _ = sender.send(event);
             #[cfg(target_os = "windows")]
             super::menu_dismiss::dismiss();
             wake();
-        }));
+        })));
         Ok(Self {
             icon,
             shown: std::cell::RefCell::new((shown, "Apeirogon".to_owned())),
