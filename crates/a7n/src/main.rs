@@ -41,7 +41,11 @@ enum Command {
     /// Arrange the desk's machines on an interactive canvas.
     Layout,
     /// Show this machine, its paired peers and nearby unpaired machines.
-    Status,
+    Status {
+        /// Print the status as one JSON object.
+        #[arg(long)]
+        json: bool,
+    },
     /// Pause outgoing input sharing and return focus home.
     Pause,
     /// Resume outgoing input sharing.
@@ -130,7 +134,14 @@ async fn run(command: Command) -> Result<()> {
         Command::Init => return config::init(),
         Command::Config { command } => return config::run(command).await,
         Command::Layout => return layout::run().await,
-        Command::Status => Request::Status,
+        Command::Status { json: true } => {
+            let response = connect_client().await?.request(&Request::Status).await?;
+            return match response {
+                Response::Status(status) => status_json(&mut io::stdout().lock(), &status),
+                response => write_response(&mut io::stdout().lock(), &response),
+            };
+        }
+        Command::Status { json: false } => Request::Status,
         Command::Pause => Request::SetPaused { paused: true },
         Command::Resume => Request::SetPaused { paused: false },
         Command::Clip { command } => match command {
@@ -276,6 +287,12 @@ fn parse_addr(input: &str) -> Result<SocketAddr, &'static str> {
                 .map(|ip| SocketAddr::new(ip, DEFAULT_UDP_PORT))
         })
         .map_err(|_| "expected an IP address or IP:port (use [IPv6]:port for IPv6)")
+}
+
+fn status_json(output: &mut impl Write, status: &a7n_ipc::StatusInfo) -> Result<()> {
+    serde_json::to_writer(&mut *output, status)?;
+    writeln!(output)?;
+    Ok(())
 }
 
 fn write_response(output: &mut impl Write, response: &Response) -> Result<()> {

@@ -5,6 +5,39 @@ use a7n_ipc::{ErrorKind, FileTransfer, FinishedSend, SendOutcome, StatusInfo, Tr
 use super::*;
 
 #[test]
+fn status_json_snapshot_writes_one_json_object_line() {
+    // Arrange
+    let machine = "0123456789abcdef0123456789abcdef".parse().unwrap();
+    let status = StatusInfo {
+        input: None,
+        held_clipboard: None,
+        transfers: Vec::new(),
+        held_files: Vec::new(),
+        finished_sends: Vec::new(),
+        pid: 0,
+        paused: false,
+        focused: machine,
+        machine,
+        name: "local\nname".into(),
+        peers: Vec::new(),
+        nearby: Vec::new(),
+        missing_permissions: Vec::new(),
+        firewall: Vec::new(),
+    };
+    let mut output = Vec::new();
+
+    // Act
+    status_json(&mut output, &status).unwrap();
+
+    // Assert
+    assert_eq!(output.last(), Some(&b'\n'));
+    assert_eq!(std::str::from_utf8(&output).unwrap().lines().count(), 1);
+    let value: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    assert!(value.is_object());
+    assert_eq!(serde_json::from_value::<StatusInfo>(value).unwrap(), status);
+}
+
+#[test]
 fn parse_addr_ip_and_port_forms_resolve_or_reject() {
     // Arrange
     let cases = [
