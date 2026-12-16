@@ -456,6 +456,10 @@ do not.
   - Builds on Linux best-effort and unsupported; CLI/TUI is the primary Linux
     interface.
 
+## Events & scripting
+
+- `a7n status --json` prints the status snapshot (`StatusInfo`) as one JSON object. The output is a scripting contract: fields are only added; renaming or removing one is a breaking change.
+
 ## Logging & privacy
 
 - Logs never contain key codes or clipboard contents, even at debug level;
