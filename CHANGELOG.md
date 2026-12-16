@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.45.0](https://github.com/PuppetMaster2k/apeirogon/compare/v0.44.6...v0.45.0) (2026-12-16)
+
+
+### Features
+
+* **cli:** add a7n status --json ([#351](https://github.com/PuppetMaster2k/apeirogon/issues/351)) ([61d1394](https://github.com/PuppetMaster2k/apeirogon/commit/61d139448291e1e6d24556ac8c86f822aedeb778))
+
 ## [0.44.6](https://github.com/PuppetMaster2k/apeirogon/compare/v0.44.5...v0.44.6) (2026-11-26)
 
 
