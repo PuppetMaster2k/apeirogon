@@ -102,6 +102,41 @@ pub enum Event {
 }
 
 impl Event {
+    /// Event kind tags, including the non-hookable delivery notice `lagged`.
+    pub const KINDS: &[&str] = &[
+        "focus_changed",
+        "driven",
+        "released",
+        "peer_connected",
+        "peer_disconnected",
+        "waking",
+        "paused",
+        "resumed",
+        "layout_changed",
+        "clipboard_received",
+        "transfer_finished",
+        "lagged",
+    ];
+
+    /// The stable JSON kind tag for this event.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::FocusChanged { .. } => "focus_changed",
+            Self::Driven { .. } => "driven",
+            Self::Released { .. } => "released",
+            Self::PeerConnected { .. } => "peer_connected",
+            Self::PeerDisconnected { .. } => "peer_disconnected",
+            Self::Waking { .. } => "waking",
+            Self::Paused => "paused",
+            Self::Resumed => "resumed",
+            Self::LayoutChanged { .. } => "layout_changed",
+            Self::ClipboardReceived { .. } => "clipboard_received",
+            Self::TransferFinished { .. } => "transfer_finished",
+            Self::Lagged { .. } => "lagged",
+        }
+    }
+
     /// Delivery notices have no topic and bypass the subscription filter.
     #[must_use]
     pub fn topic(&self) -> Option<Topic> {

@@ -16,6 +16,7 @@ mod feedback;
 mod files;
 mod gestures;
 mod gui;
+mod hooks;
 mod hotkeys;
 mod local_keys;
 pub use feedback::FeedbackConfig;
@@ -38,6 +39,8 @@ pub struct Config {
     pub input: InputConfig,
     pub feedback: FeedbackConfig,
     pub hotkeys: HotkeyConfig,
+    #[serde(default)]
+    pub hooks: BTreeMap<String, Vec<String>>,
     pub gestures: GestureConfig,
     pub sync: SyncConfig,
     pub peers: BTreeMap<String, PeerConfig>,
@@ -55,6 +58,7 @@ impl Default for Config {
             input: InputConfig::default(),
             feedback: FeedbackConfig::default(),
             hotkeys: HotkeyConfig::default(),
+            hooks: BTreeMap::new(),
             gestures: GestureConfig::default(),
             sync: SyncConfig::default(),
             peers: BTreeMap::new(),
@@ -304,6 +308,7 @@ impl Config {
                 "input.speed must be between 0.1 and 10.0".into(),
             ));
         }
+        self.validate_hooks()?;
         self.feedback.validate()?;
         self.local_inputs()?;
         self.parse_bindings()?;
@@ -374,6 +379,10 @@ impl Config {
     }
 
     fn set_unchecked(&mut self, key: &str, value: &str) -> Result<(), ConfigError> {
+        if let Some(event) = key.strip_prefix("hooks.") {
+            self.set_hook(event, value);
+            return Ok(());
+        }
         let parts: Vec<_> = key.split('.').collect();
         let invalid = || ConfigError::Invalid(format!("{key} has an invalid value"));
         let value =
@@ -460,6 +469,9 @@ impl Config {
     /// Unknown or unavailable keys return None.
     #[must_use]
     pub fn get(&self, key: &str) -> Option<String> {
+        if let Some(event) = key.strip_prefix("hooks.") {
+            return self.hooks.get(event).map(|command| command.join(","));
+        }
         if key == "files.receive_dir" {
             return self
                 .files
