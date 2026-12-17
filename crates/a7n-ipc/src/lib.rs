@@ -27,7 +27,7 @@ pub use a7n_proto::MachineId;
 pub use a7n_proto::limits::DEFAULT_UDP_PORT;
 pub use connection::{IpcClient, IpcConnection, IpcServer, Subscription};
 pub use error::IpcError;
-pub use events::{Event, FocusReason, Topic};
+pub use events::{Event, FocusReason, InvalidTopic, Topic};
 pub use firewall::{FirewallProblem, NetworkProfile};
 pub use format::format_size;
 pub use types::{

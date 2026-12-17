@@ -76,7 +76,7 @@ fn peer_label(status: &StatusInfo, id: MachineId) -> String {
         .map_or_else(|| id.to_string(), |peer| peer.name.clone())
 }
 
-fn direction_label(direction: TransferDirection) -> &'static str {
+pub(super) fn direction_label(direction: TransferDirection) -> &'static str {
     match direction {
         TransferDirection::Send => "send",
         TransferDirection::Receive => "receive",
