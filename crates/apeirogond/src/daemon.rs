@@ -14,7 +14,7 @@ use a7n_proto::v1::{Envelope, PairDone, PeerInfo, envelope::Body};
 use a7n_proto::{MachineId, limits};
 use quinn::Endpoint;
 use rand_core::OsRng;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio::task::JoinSet;
 
 use self::transfer::TransferError;
@@ -57,6 +57,9 @@ mod wol;
 
 /// Bounded mailboxes; a stalled consumer cannot grow memory without limit.
 const MAILBOX_CAPACITY: usize = 64;
+
+// Bound bursts while keeping slow local subscribers from growing daemon memory.
+pub(crate) const EVENT_QUEUE_CAPACITY: usize = 256;
 
 pub(crate) use error::DaemonError;
 pub(crate) use input::Retried as InputRetried;
@@ -165,9 +168,18 @@ pub(crate) struct Daemon {
     config: Config,
     config_path: PathBuf,
     shutdown_reply: Option<Reply<()>>,
+    events: broadcast::Sender<a7n_ipc::Event>,
 }
 
 impl Daemon {
+    pub(crate) fn events(&self) -> broadcast::Sender<a7n_ipc::Event> {
+        self.events.clone()
+    }
+
+    fn publish(&self, event: a7n_ipc::Event) {
+        let _ = self.events.send(event);
+    }
+
     pub(crate) fn load(path: &Path, addr: SocketAddr) -> Result<Self, DaemonError> {
         std::fs::create_dir_all(path)?;
         let identity = identity::load_or_create(path)?;
@@ -233,6 +245,7 @@ impl Daemon {
             config: Config::default(),
             config_path: path.join("config.toml"),
             shutdown_reply: None,
+            events: broadcast::channel(EVENT_QUEUE_CAPACITY).0,
         })
     }
 
@@ -338,7 +351,7 @@ impl Daemon {
             false
         });
         for peer in lost {
-            self.input_link_lost(peer);
+            self.peer_disconnected(peer, None);
         }
     }
 
@@ -357,16 +370,24 @@ impl Daemon {
             false
         });
         for peer in lost {
-            self.input_link_lost(peer);
+            self.peer_disconnected(peer, None);
         }
     }
 
     fn peer_message_failed(&mut self, peer: MachineId) {
         if let Some(handle) = self.links.by_peer.remove(&peer) {
             handle.connection.close(crate::link::CLOSE_NORMAL, b"");
+            self.peer_disconnected(peer, None);
         }
-        self.input_link_lost(peer);
         crate::log::event!("kind=peer_message_failed");
+    }
+
+    fn peer_disconnected(&mut self, peer: MachineId, problem: Option<a7n_ipc::LinkProblem>) {
+        self.publish(a7n_ipc::Event::PeerDisconnected {
+            machine: peer,
+            problem,
+        });
+        self.input_link_lost(peer);
     }
 
     fn is_current(&self, peer: MachineId, id: usize) -> bool {

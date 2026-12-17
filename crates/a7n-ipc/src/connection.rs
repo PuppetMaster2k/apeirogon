@@ -7,7 +7,8 @@ use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncWrite};
 
 use crate::{
-    ErrorKind, IPC_VERSION, IpcError, Request, Response, SocketLocation, framing::JsonLines,
+    ErrorKind, Event, IPC_VERSION, IpcError, Request, Response, SocketLocation, Topic,
+    framing::JsonLines,
 };
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -106,6 +107,14 @@ impl<S: AsyncRead + AsyncWrite + Unpin> IpcConnection<S> {
         self.lines.read().await
     }
 
+    /// Wait for subscriber input without an idle timeout; cancellation preserves partial input.
+    ///
+    /// # Errors
+    /// Returns EOF, framing or invalid-request errors.
+    pub async fn read_request_untimed(&mut self) -> Result<Request, IpcError> {
+        self.lines.read_untimed().await
+    }
+
     /// Reply to the last command. Errors close the connection.
     ///
     /// # Errors
@@ -140,7 +149,11 @@ impl IpcClient {
 }
 
 impl<S: AsyncRead + AsyncWrite + Unpin> IpcClient<S> {
-    async fn connect_stream(stream: S) -> Result<Self, IpcError> {
+    /// Negotiate an existing local stream.
+    ///
+    /// # Errors
+    /// Returns connection or handshake errors.
+    pub async fn connect_stream(stream: S) -> Result<Self, IpcError> {
         let mut lines = JsonLines::new(stream);
         tokio::time::timeout(limits::HANDSHAKE_TIMEOUT, async {
             lines
@@ -176,6 +189,43 @@ impl<S: AsyncRead + AsyncWrite + Unpin> IpcClient<S> {
     pub async fn request(&mut self, request: &Request) -> Result<Response, IpcError> {
         self.lines.write(request).await?;
         self.lines.read().await
+    }
+
+    /// Consume this connection to receive local events.
+    ///
+    /// # Errors
+    /// Returns transport errors, a refused request or an unexpected response.
+    pub async fn subscribe(mut self, topics: &[Topic]) -> Result<Subscription<S>, IpcError> {
+        match self
+            .request(&Request::Subscribe {
+                topics: topics.to_vec(),
+            })
+            .await?
+        {
+            Response::Subscribed => Ok(Subscription { lines: self.lines }),
+            Response::Error { kind, message } => Err(IpcError::RequestRefused { kind, message }),
+            _ => Err(IpcError::UnexpectedResponse),
+        }
+    }
+}
+
+/// An event stream that owns its connection until dropped.
+#[derive(Debug)]
+pub struct Subscription<S = Stream> {
+    lines: JsonLines<S>,
+}
+
+impl<S: AsyncRead + AsyncWrite + Unpin> Subscription<S> {
+    /// Wait indefinitely for the next event.
+    ///
+    /// # Errors
+    /// Returns transport errors or an unexpected response.
+    pub async fn next(&mut self) -> Result<Event, IpcError> {
+        match self.lines.read_untimed().await? {
+            Response::Event(event) => Ok(event),
+            Response::Error { kind, message } => Err(IpcError::RequestRefused { kind, message }),
+            _ => Err(IpcError::UnexpectedResponse),
+        }
     }
 }
 

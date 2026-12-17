@@ -107,9 +107,9 @@ impl Daemon {
             Event::Ended(peer, id, problem) => {
                 // An old task can finish after its replacement is registered.
                 if self.is_current(peer, id) {
-                    self.link_problems.insert(peer, problem);
+                    self.link_problems.insert(peer, problem.clone());
                     self.links.by_peer.remove(&peer);
-                    self.input_link_lost(peer);
+                    self.peer_disconnected(peer, Some(problem));
                 }
             }
             event => self.transfer_event(event),
@@ -220,6 +220,7 @@ impl Daemon {
             connection: link.connection.clone(),
             role: link.role,
         };
+        let replacing = self.links.by_peer.contains_key(&peer);
         if let Some(loser) = self.links.insert(peer, handle, self.identity.machine_id) {
             let rejected = loser.connection.stable_id() == id;
             loser.connection.close(CLOSE_SUPERSEDED, b"");
@@ -241,6 +242,9 @@ impl Daemon {
         self.clipboard_link_up(peer);
         self.files_link_up(peer);
         self.spawn_link_driver(link, outbound);
+        if !replacing && self.links.by_peer.contains_key(&peer) {
+            self.publish(a7n_ipc::Event::PeerConnected { machine: peer });
+        }
         Ok(())
     }
 

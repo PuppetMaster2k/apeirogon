@@ -87,7 +87,7 @@ async fn async_main() -> Result<()> {
     let (machine, port) = daemon.discovery_identity()?;
     let discovery_task = tokio::spawn(discovery::run(machine, port, discoveries));
     let (commands, receiver) = mpsc::channel(1);
-    let ipc_task = tokio::spawn(ipc_server::serve(server, commands));
+    let ipc_task = tokio::spawn(ipc_server::serve(server, commands, daemon.events()));
     tokio::select! {
         result = daemon.run(receiver, discovery_rx) => {
             result?;

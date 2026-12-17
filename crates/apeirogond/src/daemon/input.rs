@@ -10,8 +10,8 @@ use a7n_core::hotkey::{HotkeyMatcher, SHAKE_DEFAULT, ShakeDetector};
 use a7n_core::input::{MotionCounter, MotionScale, MotionTracker, ScrollScale};
 use a7n_platform::feedback::Feedback;
 use a7n_platform::input::{Bounds, Capture, CaptureControl, Captured, Inject, Injector};
+use a7n_proto::MachineId;
 use a7n_proto::v1::{Edge, Envelope, InputBatch, envelope::Body, input_event::Event};
-use a7n_proto::{MachineId, Route};
 use tokio::sync::oneshot;
 
 use super::{Daemon, DaemonError};
@@ -21,6 +21,7 @@ mod crossing;
 pub(in crate::daemon) mod feedback_sink;
 mod gestures;
 mod hotkeys;
+mod receive;
 mod recording;
 mod startup;
 
@@ -34,6 +35,9 @@ pub(super) struct Input {
     pub(super) injector: Option<Injector>,
     pub(super) unavailable: Option<String>,
     pub(super) paused: bool,
+    pub(super) focused: MachineId,
+    pub(super) driver: Option<MachineId>,
+    pub(super) take_reason: Option<a7n_ipc::FocusReason>,
     trace_keys: bool,
     pub(super) local_inputs: Vec<a7n_core::local_input::LocalInput>,
     counter: MotionCounter,
@@ -69,6 +73,9 @@ impl Input {
             injector: None,
             unavailable: None,
             paused: false,
+            focused: own,
+            driver: None,
+            take_reason: None,
             trace_keys: false,
             local_inputs: Vec::new(),
             counter: MotionCounter::default(),
@@ -317,113 +324,7 @@ impl Daemon {
         {
             handle.connection.close(crate::link::CLOSE_NORMAL, b"");
             self.links.by_peer.remove(&peer);
-            self.input_link_lost(peer);
-        }
-    }
-
-    pub(super) async fn receive_from(
-        &mut self,
-        peer: MachineId,
-        envelope: Envelope,
-    ) -> Result<(), DaemonError> {
-        self.poll_focus().await;
-        let actions = match &envelope.body {
-            Some(Body::TransferRequest(request)) => {
-                if !self.files_request(peer, request) {
-                    self.clipboard_request(peer, request);
-                }
-                return Ok(());
-            }
-            Some(Body::ClipboardAnnounce(wire)) => {
-                if wire.send {
-                    self.receive_file_offer(peer, wire);
-                } else {
-                    self.receive_clipboard(peer, wire);
-                }
-                return Ok(());
-            }
-            Some(Body::TransferCancel(cancel)) => {
-                self.files_cancel_from(peer, cancel.transfer_id);
-                return Ok(());
-            }
-            Some(Body::Layout(_) | Body::Settings(_) | Body::Desk(_)) => {
-                return self.receive_sync_from(peer, envelope, Instant::now()).await;
-            }
-            Some(Body::Focus(focus)) => {
-                // Without an injector there is no backend that can honour a take.
-                let allow_drive = self.allow_drive(peer);
-                self.input.focus.on_focus(peer, focus, allow_drive, now())
-            }
-            Some(Body::Accept(accept)) => self.input.focus.on_accept(peer, accept),
-            Some(Body::Accepts(accepts)) => self.input.focus.on_accepts(peer, accepts.accepts),
-            Some(Body::Refuse(refuse)) => self.input.focus.on_refuse(peer, refuse),
-            Some(Body::Handover(handover)) if !self.input.paused => {
-                if MachineId::try_from(handover.next.as_slice())
-                    .is_ok_and(|next| next != self.identity.machine_id && !self.drive_peer(next))
-                {
-                    return Ok(());
-                }
-                self.input.focus.on_handover(peer, handover, now())
-            }
-            Some(Body::Ack(ack)) => self.input.focus.on_ack(peer, ack),
-            Some(Body::Motion(motion)) => {
-                if self
-                    .input
-                    .focus
-                    .on_remote_input(peer, Route(motion.route), now())
-                {
-                    let delta = self
-                        .input
-                        .tracker
-                        .apply(motion.motion_seq, motion.x, motion.y);
-                    self.inject_motion(delta).await;
-                }
-                return Ok(());
-            }
-            Some(Body::Input(batch)) => {
-                self.receive_input(peer, batch).await;
-                return Ok(());
-            }
-            _ => return self.receive(envelope),
-        };
-        self.input_actions(actions).await;
-        self.sync_grab().await;
-        Ok(())
-    }
-
-    async fn receive_input(&mut self, peer: MachineId, batch: &InputBatch) {
-        let route = Route(batch.route);
-        if !self.input.focus.on_remote_input(peer, route, now()) {
-            return;
-        }
-        let delta = self
-            .input
-            .tracker
-            .resync(batch.motion_seq, batch.motion_x, batch.motion_y);
-        self.inject_motion(delta).await;
-        let mut gesture_seen = false;
-        for event in &batch.events {
-            if !self.input.focus.on_input_event(peer, route, event, now()) {
-                continue;
-            }
-            if let Some(Event::Gesture(gesture)) = &event.event {
-                if !std::mem::replace(&mut gesture_seen, true) {
-                    self.inject_gesture(peer, *gesture).await;
-                }
-                continue;
-            }
-            let mut event = event.clone();
-            if let Some(Event::Scroll(scroll)) = &mut event.event {
-                self.input.scroll_scale.apply(scroll);
-            }
-            self.input.inject(Inject::Event(event)).await;
-        }
-    }
-
-    async fn inject_motion(&mut self, delta: Option<(i32, i32)>) {
-        if let Some((dx, dy)) = delta {
-            let (dx, dy) = self.input.scale.apply(dx, dy);
-            self.input.inject(Inject::Motion { dx, dy }).await;
+            self.peer_disconnected(peer, None);
         }
     }
 

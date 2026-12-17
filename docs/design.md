@@ -406,6 +406,10 @@ do not.
     them. Only a missing allow offers an elevated `netsh advfirewall` command
     to add our own rule. The daemon never creates rules or asks for elevation.
     Other platforms report nothing.
+  - Local IPC version 16 adds `Subscribe { topics }` (empty means all).
+    The daemon replies `Subscribed`, then one `event` JSON line per event until
+    closure; any further request returns `invalid_request` and closes the
+    connection. Update daemon and local clients together.
   - Local IPC version 15 adds relative pixel monitor rectangles to layout
     replies. The canvas shows them inside each machine without changing
     machine placement or routing. Geometry comes from the startup capture
@@ -458,6 +462,22 @@ do not.
 
 ## Events & scripting
 
+- The task owning daemon state publishes typed events on one bounded local broadcast
+  channel. Publishing never waits; subscribers never touch daemon state.
+- Topics: `focus` (`focus_changed { from, to, reason }`, `driven { by }`,
+  `released { by }`), `peers` (`peer_connected { machine }`,
+  `peer_disconnected { machine, problem }`, `waking { machine }`),
+  `desk` (`paused`, `resumed`, `layout_changed { version }`), and
+  `transfer` (`clipboard_received { machine, kinds, size }`,
+  `transfer_finished { peer, direction, outcome, files, bytes }`).
+- Focus reasons are `edge`, `hotkey`, `switch`, `takeover`, and `ended`.
+  Events carry only metadata: no key codes, characters, clipboard contents,
+  file names or paths. Each installed or held clipboard copy emits one event
+  with its distinct text/image kinds and announced total size; file-only copies
+  have empty kinds.
+- Lagging subscribers lose the oldest events, then receive `lagged { missed }`
+  regardless of their topic filter. Connections can idle indefinitely; a stuck
+  writer is dropped after the normal write timeout.
 - `a7n status --json` prints the status snapshot (`StatusInfo`) as one JSON object. The output is a scripting contract: fields are only added; renaming or removing one is a breaking change.
 
 ## Logging & privacy

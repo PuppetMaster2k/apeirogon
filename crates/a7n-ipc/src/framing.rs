@@ -10,22 +10,34 @@ use crate::{IpcError, MAX_LINE_LENGTH};
 #[derive(Debug)]
 pub(crate) struct JsonLines<S> {
     stream: Option<BufReader<S>>,
+    read_buffer: Vec<u8>,
 }
 
 impl<S: AsyncRead + AsyncWrite + Unpin> JsonLines<S> {
     pub(crate) fn new(stream: S) -> Self {
         Self {
             stream: Some(BufReader::new(stream)),
+            read_buffer: Vec::new(),
         }
     }
 
     pub(crate) async fn read<T: DeserializeOwned>(&mut self) -> Result<T, IpcError> {
         let mut stream = self.stream.take().ok_or(IpcError::Closed)?;
-        let value = tokio::time::timeout(limits::FRAME_READ_TIMEOUT, read_line(&mut stream))
-            .await
-            .map_err(|_| IpcError::Timeout)??;
+        let value = tokio::time::timeout(
+            limits::FRAME_READ_TIMEOUT,
+            read_line(&mut stream, &mut self.read_buffer),
+        )
+        .await
+        .map_err(|_| IpcError::Timeout)??;
         self.stream = Some(stream);
         Ok(value)
+    }
+
+    // Subscriptions can idle indefinitely. Keep partial input here so cancelling
+    // this read in select! neither loses bytes nor closes the writable stream.
+    pub(crate) async fn read_untimed<T: DeserializeOwned>(&mut self) -> Result<T, IpcError> {
+        let stream = self.stream.as_mut().ok_or(IpcError::Closed)?;
+        read_line(stream, &mut self.read_buffer).await
     }
 
     pub(crate) async fn write<T: Serialize>(&mut self, value: &T) -> Result<(), IpcError> {
@@ -48,8 +60,8 @@ impl<S: AsyncRead + AsyncWrite + Unpin> JsonLines<S> {
 
 async fn read_line<S: AsyncRead + Unpin, T: DeserializeOwned>(
     stream: &mut BufReader<S>,
+    line: &mut Vec<u8>,
 ) -> Result<T, IpcError> {
-    let mut line = Vec::new();
     loop {
         let chunk = stream.fill_buf().await?;
         if chunk.is_empty() {
@@ -63,7 +75,9 @@ async fn read_line<S: AsyncRead + Unpin, T: DeserializeOwned>(
         line.extend_from_slice(&chunk[..count]);
         stream.consume(count + usize::from(end.is_some()));
         if end.is_some() {
-            return Ok(serde_json::from_slice(&line)?);
+            let result = serde_json::from_slice(line);
+            line.clear();
+            return Ok(result?);
         }
     }
 }
