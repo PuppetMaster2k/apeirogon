@@ -376,7 +376,7 @@ do not.
 ## User interface
 
 - **CLI** (`a7n`): `init`, `pair`, `unpair`, `layout`, `switch`, `status`,
-  `wake`, `clip`, `send`, `files`, `config`, `daemon`, `logs`, `pause`, `resume`. Config is TOML, managed via
+  `wake`, `clip`, `send`, `files`, `config`, `daemon`, `logs`, `events`, `pause`, `resume`. Config is TOML, managed via
   `a7n config`. `a7n layout` is an interactive TUI.
 - **GUI** (`a7n-gui`, egui/eframe) for Windows and macOS:
   - Thin client of the daemon over `a7n-ipc`; no logic of its own.
@@ -462,6 +462,9 @@ do not.
 
 ## Events & scripting
 
+- `a7n events [--topic …] [--json]` prints one line per event. The `--json`
+  lines are a scripting contract: fields are only added; renaming or removing
+  one is a breaking change. `lagged` is always printed.
 - The task owning daemon state publishes typed events on one bounded local broadcast
   channel. Publishing never waits; subscribers never touch daemon state.
 - Topics: `focus` (`focus_changed { from, to, reason }`, `driven { by }`,

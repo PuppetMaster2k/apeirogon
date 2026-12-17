@@ -7,7 +7,8 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use a7n_ipc::{
-    DEFAULT_UDP_PORT, IpcClient, IpcError, MachineId, NearbyMachine, PairingCode, Request, Response,
+    DEFAULT_UDP_PORT, IpcClient, IpcError, MachineId, NearbyMachine, PairingCode, Request,
+    Response, Topic,
 };
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
@@ -15,6 +16,7 @@ use clap::{Parser, Subcommand};
 mod clip;
 mod config;
 mod daemon;
+mod events;
 mod files;
 mod layout;
 mod logs;
@@ -28,6 +30,15 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    /// Print daemon events until interrupted.
+    Events {
+        /// Select event topics; defaults to all topics.
+        #[arg(long, value_delimiter = ',')]
+        topic: Vec<Topic>,
+        /// Print one event JSON object per line.
+        #[arg(long)]
+        json: bool,
+    },
     /// Create the initial config, refusing to overwrite an existing file.
     Init,
     /// Read or edit settings. Writes replace formatting and remove comments.
@@ -117,6 +128,7 @@ async fn main() -> ExitCode {
 
 async fn run(command: Command) -> Result<()> {
     let request = match command {
+        Command::Events { topic, json } => return events::run(&topic, json).await,
         Command::Daemon { command } => return daemon::run(command).await,
         Command::Logs { follow, lines } => return logs::run(lines, follow).await,
         Command::Switch { machine } => Request::Switch {

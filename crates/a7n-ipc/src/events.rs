@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use std::str::FromStr;
+
 use serde::{Deserialize, Serialize};
 
 use crate::types::machine_id;
@@ -13,6 +15,24 @@ pub enum Topic {
     Peers,
     Desk,
     Transfer,
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("unknown topic; expected focus, peers, desk, or transfer")]
+pub struct InvalidTopic;
+
+impl FromStr for Topic {
+    type Err = InvalidTopic;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value {
+            "focus" => Ok(Self::Focus),
+            "peers" => Ok(Self::Peers),
+            "desk" => Ok(Self::Desk),
+            "transfer" => Ok(Self::Transfer),
+            _ => Err(InvalidTopic),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
