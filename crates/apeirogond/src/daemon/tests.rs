@@ -173,6 +173,7 @@ async fn unpair_unknown_machine_returns_not_paired_without_revocation() {
     let server_task = tokio::spawn(crate::ipc_server::serve(
         server,
         peer.sender.as_ref().unwrap().clone(),
+        tokio::sync::broadcast::channel(crate::daemon::EVENT_QUEUE_CAPACITY).0,
     ));
     let mut client = a7n_ipc::IpcClient::connect_at(&location).await.unwrap();
 

@@ -354,6 +354,9 @@ fn write_response(output: &mut impl Write, response: &Response) -> Result<()> {
             writeln!(output, "Paired with {name} ({machine})")?;
         }
         Response::Waking { name } => writeln!(output, "Waking {name}…")?,
+        Response::Subscribed | Response::Event(_) => {
+            bail!("unexpected subscription response from daemon")
+        }
         Response::Done => {}
         Response::FilesOffered { .. } => bail!("unexpected file offer response from daemon"),
         Response::Recorded { .. } => bail!("unexpected recorded hotkey response from daemon"),

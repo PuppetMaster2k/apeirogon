@@ -147,7 +147,7 @@ async fn finish_wake_link_up_takes_once_with_original_landing() {
         let action = if edge {
             WakeAction::Edge(landing.clone())
         } else {
-            WakeAction::Switch
+            WakeAction::Switch(a7n_ipc::FocusReason::Switch)
         };
         daemon.auto_wake(peer, action, Instant::now()).unwrap();
         let addr = remote.endpoint.local_addr().unwrap();

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use a7n_core::hotkey::{HotkeyMatcher, ShakeDetector};
+use a7n_ipc::{Event, FocusReason};
+use a7n_proto::v1::envelope::Body;
 
 use super::{Action, Cursor, Daemon, EdgeResistance, Inject, landing_point};
 
@@ -34,13 +36,31 @@ impl Daemon {
     }
 
     pub(in crate::daemon) async fn input_actions(&mut self, actions: Vec<Action>) {
+        self.input_actions_because(actions, FocusReason::Ended)
+            .await;
+    }
+
+    pub(in crate::daemon) async fn input_actions_because(
+        &mut self,
+        actions: Vec<Action>,
+        reason: FocusReason,
+    ) {
         for action in actions {
             match action {
                 Action::EndedDriven => {
+                    if let Some(by) = self.input.driver.take() {
+                        self.publish(Event::Released { by });
+                    }
                     let change = self.input.idle_cursor.ended_driven();
                     self.input.cursor_visibility(change).await;
                 }
-                Action::Send { peer, body } => self.send_input(peer, body),
+                Action::Send { peer, body } => {
+                    if matches!(&body, Body::Focus(focus) if !focus.stay && focus.target == peer.as_bytes())
+                    {
+                        self.input.take_reason = Some(reason);
+                    }
+                    self.send_input(peer, body);
+                }
                 Action::Release(events) => {
                     self.input.reset_edge_state();
                     for event in events {
@@ -48,6 +68,15 @@ impl Daemon {
                     }
                 }
                 Action::Cursor(cursor) => {
+                    let to = match cursor {
+                        Cursor::Home => self.identity.machine_id,
+                        Cursor::Driving(peer) => peer,
+                    };
+                    let from = std::mem::replace(&mut self.input.focused, to);
+                    self.input.take_reason = None;
+                    if from != to {
+                        self.publish(Event::FocusChanged { from, to, reason });
+                    }
                     let change = self
                         .input
                         .idle_cursor
@@ -70,6 +99,10 @@ impl Daemon {
                     landing,
                     resistance_px,
                 } => {
+                    if self.input.driver != Some(owner) {
+                        self.input.driver = Some(owner);
+                        self.publish(Event::Driven { by: owner });
+                    }
                     let change = self.input.idle_cursor.driving(false);
                     self.input.cursor_visibility(change).await;
                     self.input.reset_edge_state();

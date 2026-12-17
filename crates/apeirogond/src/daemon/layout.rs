@@ -104,12 +104,21 @@ impl Daemon {
             .layout
             .state
             .edit(placements, self.identity.machine_id)?;
+        let version = self.layout.state.version();
         self.layout.persist(edited)?;
+        self.publish_layout_change(version);
         self.layout.lost_edit = false;
         self.broadcast(&Envelope {
             body: Some(Body::Layout(self.layout.state.to_proto())),
         });
         Ok(())
+    }
+
+    fn publish_layout_change(&self, before: u64) {
+        let version = self.layout.state.version();
+        if version != before {
+            self.publish(a7n_ipc::Event::LayoutChanged { version });
+        }
     }
 
     pub(super) fn receive_layout(&mut self, wire: &v1::Layout) -> Result<(), DaemonError> {
@@ -120,7 +129,9 @@ impl Daemon {
         let mut staged = self.layout.state.clone();
         if let Merge::Replaced { lost_own_edit } = staged.merge(incoming, self.identity.machine_id)
         {
+            let version = self.layout.state.version();
             self.layout.persist(staged)?;
+            self.publish_layout_change(version);
             if lost_own_edit {
                 crate::log::event!("kind=layout_edit_lost");
                 self.layout.lost_edit = true;

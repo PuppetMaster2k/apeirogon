@@ -312,7 +312,11 @@ impl Daemon {
             self.hold_clipboard(peer, wire);
             return;
         }
+        let previous = self.clipboard.current;
         self.apply_clipboard(wire);
+        if self.clipboard.current != previous && self.clipboard.handle.is_some() {
+            self.publish_clipboard_received(peer, wire);
+        }
     }
 
     fn apply_clipboard(&mut self, wire: &ClipboardAnnounce) {

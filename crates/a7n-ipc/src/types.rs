@@ -7,8 +7,8 @@ use a7n_core::pairing::PairingCode;
 use a7n_proto::MachineId;
 use serde::{Deserialize, Serialize};
 
-use crate::FirewallProblem;
 use crate::config::ClipboardPolicy;
+use crate::{Event, FirewallProblem, Topic};
 
 /// The config value to collect from local key capture.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -24,6 +24,9 @@ pub enum HotkeyKind {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Request {
+    Subscribe {
+        topics: Vec<Topic>,
+    },
     ReloadConfig,
     RecordHotkey {
         kind: HotkeyKind,
@@ -92,6 +95,8 @@ pub enum Request {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Response {
+    Subscribed,
+    Event(Event),
     Status(StatusInfo),
     Recorded {
         value: String,
@@ -433,18 +438,18 @@ pub struct PeerInfo {
     pub waking: bool,
 }
 
-mod machine_id {
+pub(crate) mod machine_id {
     use a7n_proto::MachineId;
     use serde::{Deserialize, Deserializer, Serializer, de::Error};
 
-    pub(super) fn serialize<S: Serializer>(
+    pub(crate) fn serialize<S: Serializer>(
         id: &MachineId,
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
         serializer.collect_str(id)
     }
 
-    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+    pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
         deserializer: D,
     ) -> Result<MachineId, D::Error> {
         String::deserialize(deserializer)?

@@ -27,19 +27,22 @@ impl State {
 }
 
 impl Daemon {
+    pub(super) fn publish_clipboard_received(
+        &self,
+        machine: MachineId,
+        wire: &a7n_proto::v1::ClipboardAnnounce,
+    ) {
+        let size = wire.items.iter().map(|item| item.size).sum();
+        self.publish(a7n_ipc::Event::ClipboardReceived {
+            machine,
+            kinds: clipboard_kinds(wire),
+            size,
+        });
+    }
+
     pub(in crate::daemon) fn held_clipboard(&self) -> Option<HeldClipboard> {
         let held = self.clipboard.held.as_ref()?;
-        let mut kinds = Vec::new();
-        for item in &held.wire.items {
-            let kind = match item.mime.as_str() {
-                clipboard::TEXT_PLAIN | clipboard::TEXT_HTML => ClipboardKind::Text,
-                clipboard::IMAGE_PNG => ClipboardKind::Image,
-                _ => continue,
-            };
-            if !kinds.contains(&kind) {
-                kinds.push(kind);
-            }
-        }
+        let kinds = clipboard_kinds(&held.wire);
         Some(HeldClipboard {
             machine: held.peer,
             generation: held.wire.generation,
@@ -77,6 +80,7 @@ impl Daemon {
             wire: wire.clone(),
             deadline: Instant::now() + CLIPBOARD_ASK_TIMEOUT,
         });
+        self.publish_clipboard_received(peer, wire);
         crate::log::event!("kind=clipboard_held");
     }
 
@@ -154,4 +158,19 @@ impl Daemon {
             self.clipboard.drop_held();
         }
     }
+}
+
+fn clipboard_kinds(wire: &a7n_proto::v1::ClipboardAnnounce) -> Vec<ClipboardKind> {
+    let mut kinds = Vec::new();
+    for item in &wire.items {
+        let kind = match item.mime.as_str() {
+            clipboard::TEXT_PLAIN | clipboard::TEXT_HTML => ClipboardKind::Text,
+            clipboard::IMAGE_PNG => ClipboardKind::Image,
+            _ => continue,
+        };
+        if !kinds.contains(&kind) {
+            kinds.push(kind);
+        }
+    }
+    kinds
 }

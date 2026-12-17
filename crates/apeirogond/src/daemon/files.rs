@@ -188,14 +188,10 @@ impl Daemon {
 
     fn record_finished_send(&mut self, active: &Active, result: Result<()>) {
         // Link loss keeps the offer live, so the receiver may resume it.
-        let outcome = match result {
-            Ok(()) => SendOutcome::Completed,
-            Err(Failure::LinkLost) => return,
-            Err(Failure::Cancelled) => SendOutcome::Cancelled,
-            Err(Failure::Integrity | Failure::Invalid | Failure::Io | Failure::NoSpace) => {
-                SendOutcome::Failed
-            }
-        };
+        if result == Err(Failure::LinkLost) {
+            return;
+        }
+        let outcome = send_outcome(result);
         if self.files.finished_sends.len() == FINISHED_SENDS_KEPT {
             self.files.finished_sends.pop_front();
         }
@@ -360,6 +356,13 @@ impl Daemon {
             return;
         };
         let result = outcome.as_ref().map(|_| ()).map_err(|failure| *failure);
+        self.publish(a7n_ipc::Event::TransferFinished {
+            peer: active.peer,
+            direction: active.direction,
+            outcome: send_outcome(result),
+            files: u64::from(active.progress.files.load(Ordering::Relaxed)),
+            bytes: active.progress.bytes.load(Ordering::Relaxed),
+        });
         if active.direction == TransferDirection::Receive {
             self.notify_files(
                 active.peer,
@@ -477,3 +480,11 @@ impl Daemon {
 
 #[cfg(test)]
 mod tests;
+
+fn send_outcome(result: Result<()>) -> SendOutcome {
+    match result {
+        Ok(()) => SendOutcome::Completed,
+        Err(Failure::Cancelled) => SendOutcome::Cancelled,
+        Err(_) => SendOutcome::Failed,
+    }
+}

@@ -3,12 +3,19 @@
 use a7n_ipc::{ErrorKind, IpcConnection, IpcServer, Request, Response};
 use a7n_platform::permissions::PermissionError;
 use a7n_proto::limits;
-use tokio::sync::{mpsc, oneshot};
+use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::sync::{broadcast, mpsc, oneshot};
+
+mod subscription;
 
 use crate::command::{Command, Reply};
 use crate::daemon::DaemonError;
 
-pub(crate) async fn serve(server: IpcServer, commands: mpsc::Sender<Command>) {
+pub(crate) async fn serve(
+    server: IpcServer,
+    commands: mpsc::Sender<Command>,
+    events: broadcast::Sender<a7n_ipc::Event>,
+) {
     let mut connections = tokio::task::JoinSet::new();
     let accept = server.accept();
     tokio::pin!(accept);
@@ -19,9 +26,10 @@ pub(crate) async fn serve(server: IpcServer, commands: mpsc::Sender<Command>) {
                 match result {
                     Ok(stream) => {
                         let commands = commands.clone();
+                        let events = events.clone();
                         connections.spawn(async move {
                             match IpcConnection::accept_stream(stream).await {
-                                Ok(connection) => serve_connection(connection, commands).await,
+                                Ok(connection) => serve_connection(connection, commands, events).await,
                                 Err(_) => crate::log::event!("kind=ipc_accept_failed"),
                             }
                         });
@@ -36,12 +44,21 @@ pub(crate) async fn serve(server: IpcServer, commands: mpsc::Sender<Command>) {
     while connections.join_next().await.is_some() {}
 }
 
-async fn serve_connection(mut connection: IpcConnection, commands: mpsc::Sender<Command>) {
+async fn serve_connection<S: AsyncRead + AsyncWrite + Unpin>(
+    mut connection: IpcConnection<S>,
+    commands: mpsc::Sender<Command>,
+    events: broadcast::Sender<a7n_ipc::Event>,
+) {
     loop {
         let request = tokio::select! {
             () = commands.closed() => break,
             request = connection.read_request() => match request { Ok(request) => request, Err(_) => break },
         };
+        if let Request::Subscribe { topics } = request {
+            let receiver = events.subscribe();
+            subscription::serve(&mut connection, &commands, receiver, &topics).await;
+            return;
+        }
         let shutdown = matches!(request, Request::Shutdown);
         let response = dispatch(request, &commands).await;
         if connection.write_response(&response).await.is_err() || shutdown {
@@ -52,6 +69,10 @@ async fn serve_connection(mut connection: IpcConnection, commands: mpsc::Sender<
 
 async fn dispatch(request: Request, commands: &mpsc::Sender<Command>) -> Response {
     match request {
+        Request::Subscribe { .. } => Response::Error {
+            kind: ErrorKind::InvalidRequest,
+            message: "subscriptions must be handled before command dispatch".into(),
+        },
         Request::Shutdown => execute(commands, Command::Shutdown, |()| Response::Done).await,
         Request::RecordHotkey { kind } => {
             execute(

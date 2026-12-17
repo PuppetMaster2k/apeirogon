@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use a7n_core::hotkey::Hotkey;
+use a7n_ipc::FocusReason;
 use a7n_proto::v1::input_event;
 
 use super::{Captured, Cursor, Daemon, now};
@@ -16,7 +17,8 @@ impl Daemon {
         self.wol.pending = None;
         crate::log::event!("kind=hotkey action=shake");
         let actions = self.input.focus.go_home();
-        self.input_actions(actions).await;
+        self.input_actions_because(actions, FocusReason::Hotkey)
+            .await;
         true
     }
 
@@ -72,13 +74,18 @@ impl Daemon {
                     crate::log::event!("kind=hotkey_target_unavailable");
                     return;
                 };
-                if self.switch_machine(target).await.is_err() {
+                if self
+                    .switch_machine_because(target, FocusReason::Hotkey)
+                    .await
+                    .is_err()
+                {
                     crate::log::event!("kind=hotkey_target_unavailable");
                 }
                 return;
             }
         };
-        self.input_actions(actions).await;
+        self.input_actions_because(actions, FocusReason::Hotkey)
+            .await;
     }
 
     pub(crate) async fn set_paused(&mut self, paused: bool) {
@@ -87,12 +94,28 @@ impl Daemon {
             let actions = self.input.focus.go_home();
             self.input_actions(actions).await;
         }
-        self.input.paused = paused;
+        if self.input.paused != paused {
+            self.input.paused = paused;
+            self.publish(if paused {
+                a7n_ipc::Event::Paused
+            } else {
+                a7n_ipc::Event::Resumed
+            });
+        }
     }
 
     pub(crate) async fn switch_machine(
         &mut self,
         target: a7n_proto::MachineId,
+    ) -> Result<(), crate::daemon::DaemonError> {
+        self.switch_machine_because(target, FocusReason::Switch)
+            .await
+    }
+
+    pub(in crate::daemon) async fn switch_machine_because(
+        &mut self,
+        target: a7n_proto::MachineId,
+        reason: FocusReason,
     ) -> Result<(), crate::daemon::DaemonError> {
         self.wol.pending = None;
         if self.input.paused && target != self.identity.machine_id {
@@ -108,10 +131,14 @@ impl Daemon {
         } else if self.is_linked(target) {
             self.take_peer(target, None, now())
         } else {
-            self.auto_wake(target, crate::daemon::wol::WakeAction::Switch, now())?;
+            self.auto_wake(
+                target,
+                crate::daemon::wol::WakeAction::Switch(reason),
+                now(),
+            )?;
             self.input.focus.go_home()
         };
-        self.input_actions(actions).await;
+        self.input_actions_because(actions, reason).await;
         Ok(())
     }
 }

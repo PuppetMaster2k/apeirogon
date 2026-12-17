@@ -23,4 +23,8 @@ pub enum IpcError {
     HandshakeRefused { kind: ErrorKind, message: String },
     #[error("expected IPC Hello")]
     ExpectedHello,
+    #[error("IPC request refused ({kind:?}): {message}")]
+    RequestRefused { kind: ErrorKind, message: String },
+    #[error("unexpected IPC response")]
+    UnexpectedResponse,
 }

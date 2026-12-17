@@ -148,7 +148,8 @@ impl Daemon {
             self.wol.pending = None;
             self.take_peer(target, Some(landing), now())
         };
-        self.input_actions(actions).await;
+        self.input_actions_because(actions, a7n_ipc::FocusReason::Edge)
+            .await;
     }
 }
 

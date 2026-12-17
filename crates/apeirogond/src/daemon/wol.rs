@@ -23,7 +23,7 @@ pub(super) struct Pending {
 
 pub(super) enum WakeAction {
     Only,
-    Switch,
+    Switch(a7n_ipc::FocusReason),
     Edge(Landing),
 }
 
@@ -94,11 +94,19 @@ impl Daemon {
             self.wol.sent.retain(|id, _| self.pins.get(id).is_some());
             self.wol.sent.insert(peer, now);
         }
+        let starting = self
+            .wol
+            .pending
+            .as_ref()
+            .is_none_or(|pending| pending.peer != peer || pending.deadline <= now);
         self.wol.pending = Some(Pending {
             peer,
             deadline: now + WAKE_TIMEOUT,
             action,
         });
+        if starting {
+            self.publish(a7n_ipc::Event::Waking { machine: peer });
+        }
         Ok(())
     }
 
@@ -149,8 +157,12 @@ impl Daemon {
         let pending = self.wol.pending.take().expect("pending wake checked above");
         let landing = match pending.action {
             WakeAction::Only => return,
-            WakeAction::Switch => {
-                if self.switch_machine(pending.peer).await.is_err() {
+            WakeAction::Switch(reason) => {
+                if self
+                    .switch_machine_because(pending.peer, reason)
+                    .await
+                    .is_err()
+                {
                     crate::log::event!("kind=wake_switch_failed");
                 }
                 return;
@@ -161,7 +173,8 @@ impl Daemon {
             return;
         }
         let actions = self.take_peer(pending.peer, Some(landing), now);
-        self.input_actions(actions).await;
+        self.input_actions_because(actions, a7n_ipc::FocusReason::Edge)
+            .await;
     }
 }
 
