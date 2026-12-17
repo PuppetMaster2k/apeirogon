@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.46.0](https://github.com/PuppetMaster2k/apeirogon/compare/v0.45.0...v0.46.0) (2026-12-17)
+
+
+### Features
+
+* **daemon:** add local event bus and IPC subscribe ([#353](https://github.com/PuppetMaster2k/apeirogon/issues/353)) ([911f223](https://github.com/PuppetMaster2k/apeirogon/commit/911f223840ba94414ed2414ad6ea38a9f9a4505c))
+
 ## [0.45.0](https://github.com/PuppetMaster2k/apeirogon/compare/v0.44.6...v0.45.0) (2026-12-16)
 
 
