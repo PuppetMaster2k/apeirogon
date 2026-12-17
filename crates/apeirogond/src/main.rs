@@ -9,6 +9,7 @@ mod discovery;
 mod endpoint;
 mod frame;
 mod handshake;
+mod hooks;
 mod identity;
 mod input_retry;
 mod ipc_server;

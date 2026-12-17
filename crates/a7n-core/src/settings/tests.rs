@@ -11,6 +11,20 @@ fn settings(set_at: u64, by: u8) -> Settings {
 }
 
 #[test]
+fn try_from_incoming_hook_drops_local_command() {
+    // Arrange
+    let mut wire = settings(1, 1).to_proto();
+    wire.values
+        .insert("hooks.focus_changed".into(), "monitor-input".into());
+
+    // Act
+    let filtered = Settings::try_from(&wire).unwrap();
+
+    // Assert
+    assert!(filtered.values.is_empty());
+}
+
+#[test]
 fn try_from_unknown_and_security_keys_drops_everything_outside_allow_list() {
     // Arrange
     let mut wire = settings(1, 1).to_proto();

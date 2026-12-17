@@ -169,6 +169,7 @@ pub(crate) struct Daemon {
     config_path: PathBuf,
     shutdown_reply: Option<Reply<()>>,
     events: broadcast::Sender<a7n_ipc::Event>,
+    hooks: Option<mpsc::Sender<crate::hooks::HookRun>>,
 }
 
 impl Daemon {
@@ -177,6 +178,15 @@ impl Daemon {
     }
 
     fn publish(&self, event: a7n_ipc::Event) {
+        if let Some(sender) = &self.hooks {
+            crate::hooks::publish(sender, &event, &self.config.hooks, |machine| {
+                if machine == self.identity.machine_id {
+                    Some(self.info.name.as_str())
+                } else {
+                    self.peer_name(machine)
+                }
+            });
+        }
         let _ = self.events.send(event);
     }
 
@@ -246,6 +256,7 @@ impl Daemon {
             config_path: path.join("config.toml"),
             shutdown_reply: None,
             events: broadcast::channel(EVENT_QUEUE_CAPACITY).0,
+            hooks: None,
         })
     }
 

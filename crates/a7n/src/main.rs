@@ -43,7 +43,7 @@ enum Command {
     Init,
     /// Read or edit settings. Writes replace formatting and remove comments.
     #[command(
-        after_help = "Setting values rewrites config.toml without preserving comments or formatting."
+        after_help = "Setting values rewrites config.toml without preserving comments or formatting. hooks.<event> takes comma-separated arguments; an empty value removes the hook. Arguments containing commas must be written in config.toml."
     )]
     Config {
         #[command(subcommand)]

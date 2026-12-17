@@ -465,6 +465,29 @@ do not.
 - `a7n events [--topic …] [--json]` prints one line per event. The `--json`
   lines are a scripting contract: fields are only added; renaming or removing
   one is a breaking change. `lagged` is always printed.
+- Local `[hooks]` commands run on daemon events (except `lagged`):
+
+  ```toml
+  [hooks]
+  focus_changed = ["/usr/local/bin/monitor-input"]
+  ```
+
+- Commands receive `A7N_EVENT` and one `A7N_<FIELD>` per event JSON field:
+  strings unquoted, numbers and booleans as text, arrays and objects as compact
+  JSON; null fields are omitted. Machine ids are 32 hex digits. Machine fields
+  (`from`, `to`, `by`, `machine`, `peer`) also receive `A7N_<FIELD>_NAME` when
+  known, including this machine's name. Names reach commands only through the
+  environment. The inherited environment is preserved.
+- Arguments are literal: no shell or placeholder expansion. Hooks run one at a
+  time in event order, through a queue of 32 pending runs; overflow drops the
+  newest run. Each process is killed and reaped after 10 seconds. Windows hooks
+  open no console window; stdin is closed and output discarded.
+- Hook logs contain only event kind, exit status and duration, plus timeout,
+  spawn failure and dropped-run notices; never commands, arguments, names or
+  output. Hooks never sync and have no GUI editor. Config reload applies to the
+  next run. Use `a7n config set hooks.<event>` with comma-separated arguments;
+  an empty value removes the hook. Write arguments containing commas directly
+  in `config.toml`.
 - The task owning daemon state publishes typed events on one bounded local broadcast
   channel. Publishing never waits; subscribers never touch daemon state.
 - Topics: `focus` (`focus_changed { from, to, reason }`, `driven { by }`,

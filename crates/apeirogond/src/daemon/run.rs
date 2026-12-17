@@ -59,6 +59,9 @@ impl Daemon {
 
     fn start_run(&mut self) -> Result<mpsc::Receiver<Accepted>, DaemonError> {
         self.detect_settings_edit()?;
+        let (sender, receiver) = mpsc::channel(crate::hooks::HOOK_QUEUE_CAPACITY);
+        self.hooks = Some(sender);
+        self.tasks.spawn(crate::hooks::run(receiver));
         if let Ok(receive_dir) = self.config.files.receive_dir() {
             self.tasks
                 .spawn_blocking(move || files::cleanup(&receive_dir, SystemTime::now()));

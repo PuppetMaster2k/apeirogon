@@ -13,6 +13,7 @@ pub mod local_socket;
 pub mod main_thread;
 pub mod notify;
 pub mod permissions;
+pub mod process;
 
 /// OS host name, bounded to the peer name limit, if available and nonempty.
 #[must_use]
