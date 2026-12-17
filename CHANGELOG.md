@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.47.0](https://github.com/PuppetMaster2k/apeirogon/compare/v0.46.0...v0.47.0) (2026-12-17)
+
+
+### Features
+
+* **cli:** add a7n events ([#354](https://github.com/PuppetMaster2k/apeirogon/issues/354)) ([556bc0d](https://github.com/PuppetMaster2k/apeirogon/commit/556bc0dbd0de91b5989d8f8826ad9ff16acadfcd))
+
 ## [0.46.0](https://github.com/PuppetMaster2k/apeirogon/compare/v0.45.0...v0.46.0) (2026-12-17)
 
 
