@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.48.0](https://github.com/PuppetMaster2k/apeirogon/compare/v0.47.0...v0.48.0) (2026-12-17)
+
+
+### Features
+
+* **daemon:** run local hooks on daemon events ([#356](https://github.com/PuppetMaster2k/apeirogon/issues/356)) ([a1c6a44](https://github.com/PuppetMaster2k/apeirogon/commit/a1c6a44aa1402f46ed9a830885254f9b119a99d8))
+
 ## [0.47.0](https://github.com/PuppetMaster2k/apeirogon/compare/v0.46.0...v0.47.0) (2026-12-17)
 
 
