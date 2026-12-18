@@ -16,9 +16,9 @@ rust-i18n = "=4.2.4"
 sys-locale = "=0.3.2"
 ureq = { version = "=3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 netdev = { version = "=0.48.1", default-features = false }
-egui-phosphor = { version = "=0.14.0", default-features = false, features = ["regular"] }
+egui-phosphor = { version = "=0.15.0", default-features = false, features = ["regular"] }
 eframe = { version = "=0.37.0", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"] }
-tray-icon = { version = "=0.27.0", default-features = false }
+tray-icon = { version = "=0.28.0", default-features = false }
 a7n-proto    = { path = "crates/a7n-proto", version = "0.48.0" }
 a7n-ipc      = { path = "crates/a7n-ipc", version = "0.48.0" }
 a7n-core     = { path = "crates/a7n-core", version = "0.48.0" }
@@ -53,10 +53,10 @@ wayland-protocols   = { version = "0.32", features = ["client", "staging"] }
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 futures-util        = { version = "0.3", default-features = false }
 widestring          = "1"
-windows-sys         = { version = "0.61.2", features = ["Win32_Storage_FileSystem", "Win32_System_Registry", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole", "Win32_Graphics_Gdi", "Win32_System_Threading", "Win32_Foundation", "Win32_System_LibraryLoader", "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_UI_Input", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
+windows-sys         = { version = "0.101.0", features = ["Win32_Storage_FileSystem", "Win32_System_Registry", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole", "Win32_Graphics_Gdi", "Win32_System_Threading", "Win32_Foundation", "Win32_System_LibraryLoader", "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_UI_Input", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
 windows             = { version = "0.62.2", default-features = false, features = ["Win32_Foundation", "Win32_NetworkManagement_WindowsFirewall", "Win32_Security_Authorization", "Win32_System_Threading", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Variant"] }
 anyhow              = "1"
-mdns-sd             = { version = "0.22.0", default-features = false, features = ["async"] }
+mdns-sd             = { version = "0.23.0", default-features = false, features = ["async"] }
 clap                = { version = "4", features = ["derive"] }
 ratatui             = "0.30"
 crossterm           = "0.29"
