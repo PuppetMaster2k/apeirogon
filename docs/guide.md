@@ -261,7 +261,10 @@ Enable the per-user daemon at login:
 a7n daemon enable
 ```
 
-On Windows this writes the user's login entry and starts the daemon now.
+On Windows, the Microsoft Store version enables the packaged startup task;
+Scoop and archive installs write the user's login entry. Both start the daemon
+now. If Windows has disabled the Store startup task, allow Apeirogon under
+**Settings > Apps > Startup**; an administrator may need to change the policy.
 On macOS it installs and loads a LaunchAgent. On Linux it installs and starts
 a systemd user service; if systemctl is unavailable, the CLI reports that it
 could not enable it automatically.
@@ -274,7 +277,8 @@ a7n daemon disable
 ```
 
 To stop the running daemon, use `a7n daemon stop`. On Windows, disabling
-autostart removes the login entry but does not stop an already running daemon.
+autostart disables the Store startup task or removes the login entry, but does
+not stop an already running daemon.
 
 ## Troubleshooting
 

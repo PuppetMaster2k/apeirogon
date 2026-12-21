@@ -20,7 +20,7 @@ mod windows;
 use windows as backend;
 
 /// Installs and starts the per-user login service.
-/// Returns a notice when the service manager is unavailable.
+/// Returns a notice when the service manager is unavailable or startup is blocked.
 ///
 /// # Errors
 /// Returns file or service-manager errors.

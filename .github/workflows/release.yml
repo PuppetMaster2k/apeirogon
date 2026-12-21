@@ -7,6 +7,10 @@
 # earlier run if still active. Keep --locked checks on both to block stale locks.
 # RELEASE_TOKEN also uploads assets, finalizes the release and updates channels;
 # crates.io publishing uses CARGO_REGISTRY_TOKEN, and AUR uses AUR_SSH_KEY.
+# Microsoft Store is opt-in: vars.MSSTORE_PRODUCT_ID, MSIX_IDENTITY_NAME,
+# MSIX_PUBLISHER and MSIX_PUBLISHER_DISPLAY_NAME identify the Partner Center app.
+# Secrets MSSTORE_TENANT_ID, MSSTORE_SELLER_ID, MSSTORE_CLIENT_ID and
+# MSSTORE_CLIENT_SECRET authorize submission; missing credentials skip the job.
 name: Release
 
 on:
@@ -26,12 +30,21 @@ jobs:
             release_created: ${{ steps.release.outputs.release_created }}
             tag_name: ${{ steps.release.outputs.tag_name }}
             publish_enabled: ${{ steps.publish-token.outputs.enabled }}
+            msstore_enabled: ${{ steps.msstore-credentials.outputs.enabled }}
         steps:
             - name: Check crates.io token availability
               id: publish-token
               env:
                   CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
               run: echo "enabled=${{ env.CARGO_REGISTRY_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
+            - name: Check Microsoft Store credentials availability
+              id: msstore-credentials
+              env:
+                  MSSTORE_TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
+                  MSSTORE_SELLER_ID: ${{ secrets.MSSTORE_SELLER_ID }}
+                  MSSTORE_CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
+                  MSSTORE_CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
+              run: echo "enabled=${{ env.MSSTORE_TENANT_ID != '' && env.MSSTORE_SELLER_ID != '' && env.MSSTORE_CLIENT_ID != '' && env.MSSTORE_CLIENT_SECRET != '' }}" >> "$GITHUB_OUTPUT"
             - uses: googleapis/release-please-action@v5
               id: release
             # Keep simple + extra-files: cargo-workspace rejects inherited
@@ -92,7 +105,6 @@ jobs:
             - name: Install Linux build dependencies
               if: runner.os == 'Linux'
               run: sudo apt-get update && sudo apt-get install -y pkg-config libxkbcommon-dev libwayland-dev libssl-dev
-            # Unsigned archives; signing is tracked in #28.
             - uses: taiki-e/upload-rust-binary-action@v1
               with:
                   bin: apeirogond,a7n,a7n-gui
@@ -122,6 +134,79 @@ jobs:
                   GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
                   TAG: ${{ needs.release-please.outputs.tag_name }}
               run: gh release upload "$TAG" target/debian/*.deb target/generate-rpm/*.rpm
+
+    msstore:
+        needs: [release-please, build]
+        if: needs.release-please.outputs.release_created == 'true' && vars.MSSTORE_PRODUCT_ID != '' && needs.release-please.outputs.msstore_enabled == 'true'
+        runs-on: windows-latest
+        env:
+            TAG: ${{ needs.release-please.outputs.tag_name }}
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  ref: ${{ needs.release-please.outputs.tag_name }}
+            - name: Stage Microsoft Store package
+              shell: pwsh
+              env:
+                  GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+                  GH_REPO: ${{ github.repository }}
+                  MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+                  MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+                  MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
+              run: |
+                  $ErrorActionPreference = 'Stop'
+                  $stage = "$env:RUNNER_TEMP/msix-stage"
+                  $archive = "apeirogon-$env:TAG-x86_64-pc-windows-msvc.zip"
+                  gh release download $env:TAG --pattern $archive --dir $env:RUNNER_TEMP
+                  if ($LASTEXITCODE -ne 0) { throw 'Release download failed' }
+                  Expand-Archive "$env:RUNNER_TEMP/$archive" $stage
+                  New-Item -ItemType Directory "$stage/Assets" | Out-Null
+                  # ponytail: reused PNG sizes are approximate; exact MSIX logo sizes can come later.
+                  Copy-Item crates/a7n-platform/icons/linux/hicolor/48x48/apps/apeirogon.png "$stage/Assets/Square44x44Logo.png"
+                  Copy-Item crates/a7n-platform/icons/linux/hicolor/256x256/apps/apeirogon.png "$stage/Assets/Square150x150Logo.png"
+                  Copy-Item crates/a7n-platform/icons/linux/hicolor/64x64/apps/apeirogon.png "$stage/Assets/StoreLogo.png"
+                  $version = $env:TAG -replace '^v', ''
+                  if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a vX.Y.Z release tag' }
+                  $manifest = Get-Content packaging/msix/AppxManifest.xml.in -Raw
+                  $manifest = $manifest.Replace('@MSIX_VERSION@', "$version.0")
+                  $identity = @{
+                      IDENTITY_NAME = $env:MSIX_IDENTITY_NAME
+                      PUBLISHER = $env:MSIX_PUBLISHER
+                      PUBLISHER_DISPLAY_NAME = $env:MSIX_PUBLISHER_DISPLAY_NAME
+                  }
+                  foreach ($key in $identity.Keys) {
+                      if ([string]::IsNullOrWhiteSpace($identity[$key])) { throw "Missing MSIX $key" }
+                      $manifest = $manifest.Replace("@$key@", [System.Security.SecurityElement]::Escape($identity[$key]))
+                  }
+                  $manifest | Set-Content "$stage/AppxManifest.xml" -Encoding utf8
+                  # Guard the protocol port duplicated in the package manifest.
+                  $port = [regex]::Match((Get-Content crates/a7n-proto/src/limits.rs -Raw), 'DEFAULT_UDP_PORT: u16 = (\d+);').Groups[1].Value
+                  if (!$port -or !$manifest.Contains("LocalPortMin=`"$port`"")) { throw 'MSIX firewall port differs from a7n-proto::limits' }
+                  foreach ($file in 'a7n.exe', 'a7n-gui.exe', 'apeirogond.exe', 'LICENSE') {
+                      if (!(Test-Path "$stage/$file")) { throw "Release archive missing $file" }
+                  }
+            - name: Pack unsigned MSIX for Store signing
+              shell: pwsh
+              run: |
+                  $ErrorActionPreference = 'Stop'
+                  $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}/Windows Kits/10/bin/*/x64/makeappx.exe" |
+                      Sort-Object { [version]$_.Directory.Parent.Name } -Descending | Select-Object -First 1
+                  if (!$makeappx) { throw 'Windows SDK makeappx.exe not found' }
+                  & $makeappx.FullName pack /d "$env:RUNNER_TEMP/msix-stage" /p "$env:RUNNER_TEMP/apeirogon-$env:TAG.msix" /o
+                  if ($LASTEXITCODE -ne 0) { throw 'MSIX packaging failed' }
+            - uses: microsoft/microsoft-store-apppublisher@v1.4
+            - name: Submit Microsoft Store package
+              shell: pwsh
+              env:
+                  MSSTORE_TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
+                  MSSTORE_SELLER_ID: ${{ secrets.MSSTORE_SELLER_ID }}
+                  MSSTORE_CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
+                  MSSTORE_CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
+                  MSSTORE_PRODUCT_ID: ${{ vars.MSSTORE_PRODUCT_ID }}
+              run: |
+                  msstore reconfigure --tenantId $env:MSSTORE_TENANT_ID --sellerId $env:MSSTORE_SELLER_ID --clientId $env:MSSTORE_CLIENT_ID --clientSecret $env:MSSTORE_CLIENT_SECRET
+                  if ($LASTEXITCODE -ne 0) { throw 'Microsoft Store configuration failed' }
+                  msstore publish . --inputFile "$env:RUNNER_TEMP/apeirogon-$env:TAG.msix" -id $env:MSSTORE_PRODUCT_ID
 
     publish:
         needs: [release-please, build]

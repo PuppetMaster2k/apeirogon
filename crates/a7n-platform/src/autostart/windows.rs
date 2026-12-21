@@ -11,6 +11,8 @@ use windows_sys::core::{PCWSTR, w};
 
 use super::{Path, io};
 
+mod startup_task;
+
 const RUN_KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 const VALUE_NAME: PCWSTR = w!("apeirogond");
 
@@ -51,6 +53,9 @@ fn check(status: u32) -> io::Result<()> {
 }
 
 pub(super) fn enable(exe: &Path) -> io::Result<Option<&'static str>> {
+    if startup_task::is_packaged()? {
+        return startup_task::enable(exe);
+    }
     let mut handle = ptr::null_mut();
     // SAFETY: RUN_KEY is NUL terminated and handle points to a writable handle slot.
     check(unsafe { RegCreateKeyW(HKEY_CURRENT_USER, RUN_KEY, &raw mut handle) })?;
@@ -67,6 +72,9 @@ pub(super) fn enable(exe: &Path) -> io::Result<Option<&'static str>> {
 }
 
 pub(super) fn disable() -> io::Result<Option<&'static str>> {
+    if startup_task::is_packaged()? {
+        return startup_task::disable();
+    }
     let key = match open(KEY_SET_VALUE) {
         Ok(key) => key,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
@@ -81,6 +89,9 @@ pub(super) fn disable() -> io::Result<Option<&'static str>> {
 }
 
 pub(super) fn is_enabled() -> io::Result<bool> {
+    if startup_task::is_packaged()? {
+        return startup_task::is_enabled();
+    }
     let key = match open(KEY_QUERY_VALUE) {
         Ok(key) => key,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),

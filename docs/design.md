@@ -454,7 +454,7 @@ do not.
     opens the matching System Settings pane on request, and starts input by
     itself once both are granted.
   - Tray / menu-bar icon (`tray-icon`): status, focused machine, pause,
-    settings, quit. Daemon starts at login (LaunchAgent / Run key).
+    settings, quit. Daemon starts at login (LaunchAgent / StartupTask or Run key).
   - Guided first-run macOS permission flow, with deep links to System Settings
     and grant detection.
   - Builds on Linux best-effort and unsupported; CLI/TUI is the primary Linux
@@ -514,13 +514,11 @@ do not.
 
 ## Distribution
 
-- **Signing:** none. Releases are unsigned because Apple Developer ID and
-  Windows code signing cost more than this project wants to spend. On macOS,
-  Accessibility and Input Monitoring are tied to the code signature, so users
-  grant them again after every update. Packages install through channels that
-  do not quarantine downloads (Homebrew formula, Scoop), which avoids
-  Gatekeeper and SmartScreen prompts.
-- **Channels:** Homebrew formula in our own tap, Scoop bucket, `.deb`, `.rpm`,
+- **Signing:** none of our own. The Microsoft Store signs the Windows MSIX;
+  macOS and the other channels stay unsigned. On macOS, Accessibility and
+  Input Monitoring are tied to the code signature, so users grant them again
+  after every update. Homebrew installs without quarantine.
+- **Channels:** Microsoft Store, Homebrew formula in our own tap, Scoop bucket, `.deb`, `.rpm`,
   AUR, `cargo install`; winget later if users ask. No Flatpak or Snap
   (sandboxing fights input capture and the daemon).
 

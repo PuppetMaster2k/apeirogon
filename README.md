@@ -28,10 +28,13 @@ On macOS (Apple Silicon) or Linux (x86_64), use Homebrew:
 brew install puppetmaster2k/tap/apeirogon
 ```
 
-Releases are unsigned. On macOS, grant Accessibility and Input Monitoring
+Homebrew releases are unsigned. On macOS, grant Accessibility and Input Monitoring
 permissions again after every update.
 
-On Windows (x86_64), use Scoop:
+On Windows (x86_64), search for **Apeirogon** in the Microsoft Store. The Store
+signs the Windows package and handles updates.
+
+Alternatively, use Scoop:
 
 ```sh
 scoop bucket add apeirogon https://github.com/PuppetMaster2k/scoop-bucket
@@ -114,7 +117,6 @@ settings, autostart and troubleshooting.
 - [Design](docs/design.md): behaviour and architecture.
 - [Protocol](docs/PROTOCOL.md): wire format and security rules.
 - [UI specification](docs/ui.md): interface design.
-- [Code signing policy](docs/code-signing-policy.md).
 - [Changelog](CHANGELOG.md): release history.
 
 ## Contributing
