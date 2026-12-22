@@ -1,26 +1,4 @@
-# Code signing policy
-
-Windows releases are currently unsigned. This policy describes how signed
-releases will be produced once a code signing certificate is in place.
-The signing scope is the Windows release binaries `apeirogond.exe`, `a7n.exe`
-and `a7n-gui.exe` built by the [release workflow](../.github/workflows/release.yml).
-
-## Team roles
-
-- Committers and reviewers: [PuppetMaster2k](https://github.com/PuppetMaster2k).
-- Approvers: [PuppetMaster2k](https://github.com/PuppetMaster2k).
-
-Only approvers can approve a signing request. Contributors with signing access
-must use multi-factor authentication on GitHub and on the signing service.
-
-## Build and release process
-
-All changes reach `main` through reviewed pull requests. Under this policy,
-only builds produced by GitHub Actions from version tags on `main`, created
-by release-please releases, may be submitted for signing. Locally built
-binaries are not signed.
-
-## Privacy policy
+# Privacy
 
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
