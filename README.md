@@ -114,7 +114,7 @@ settings, autostart and troubleshooting.
 - [Design](docs/design.md): behaviour and architecture.
 - [Protocol](docs/PROTOCOL.md): wire format and security rules.
 - [UI specification](docs/ui.md): interface design.
-- [Code signing policy](docs/code-signing-policy.md).
+- [Privacy](docs/privacy.md): what Apeirogon sends over the network.
 - [Changelog](CHANGELOG.md): release history.
 
 ## Contributing

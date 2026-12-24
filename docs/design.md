@@ -514,14 +514,14 @@ do not.
 
 ## Distribution
 
-- **Signing:** none. Releases are unsigned because Apple Developer ID and
-  Windows code signing cost more than this project wants to spend. On macOS,
+- **Signing:** none. Signing and store accounts need ongoing maintenance
+  this project does not want. On macOS,
   Accessibility and Input Monitoring are tied to the code signature, so users
   grant them again after every update. Packages install through channels that
   do not quarantine downloads (Homebrew formula, Scoop), which avoids
   Gatekeeper and SmartScreen prompts.
 - **Channels:** Homebrew formula in our own tap, Scoop bucket, `.deb`, `.rpm`,
-  AUR, `cargo install`; winget later if users ask. No Flatpak or Snap
+  AUR, `cargo install`; no winget or Microsoft Store. No Flatpak or Snap
   (sandboxing fights input capture and the daemon).
 
 ## Testing
